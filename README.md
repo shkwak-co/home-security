@@ -1,93 +1,93 @@
 # Motion Security Cam
 
-ESP32-S2 2대 + ESP32-CAM 1대로 구성하는 무선 모션 보안 카메라 시스템.
+A wireless motion-triggered security camera system built with 2× ESP32-S2 and 1× ESP32-CAM.
 
-PIR 센서가 움직임을 감지하면 카메라가 자동 촬영하고, 메인 컨트롤러가 이미지를 HTTP로 브로드캐스팅한다.
+When the PIR sensor detects movement, the camera captures a JPEG image and the main controller broadcasts it over HTTP.
 
 ---
 
-## 하드웨어 구성
+## Hardware
 
-| 역할 | 보드 | 주요 연결 |
-|------|------|-----------|
-| 메인 컨트롤러 | ESP32-S2 | WiFi AP (소프트) |
-| 모션 센서 노드 | ESP32-S2 | PIR 센서 → GPIO4 |
-| 카메라 노드 | ESP32-CAM (AI-Thinker) | OV2640 카메라 내장 |
+| Role | Board | Connection |
+|------|-------|------------|
+| Main controller | ESP32-S2 | Soft WiFi AP |
+| Motion sensor node | ESP32-S2 | PIR sensor → GPIO4 |
+| Camera node | ESP32-CAM (AI-Thinker) | OV2640 built-in |
 
-### PIR 센서 배선 (모션 센서 노드)
+### PIR Wiring (motion sensor node)
 
 ```
-HC-SR501 (또는 호환 PIR)
-  VCC  → 3.3V 또는 5V
+HC-SR501 (or compatible PIR)
+  VCC  → 3.3V or 5V
   GND  → GND
   OUT  → GPIO4
 ```
 
-> PIR 모듈 대부분이 출력 Active-High이므로 Pull-down이 기본 설정되어 있음.  
-> 다른 GPIO를 사용하려면 `esp32s2-motion/main/config.h` 의 `MOTION_GPIO` 수정.
+> Most PIR modules output active-high, so pull-down is configured by default.
+> To use a different GPIO, change `MOTION_GPIO` in `esp32s2-motion/main/config.h`.
 
 ---
 
-## 통신 흐름
+## Data Flow
 
 ```
-[PIR 감지]
-     │  GPIO 인터럽트
+[PIR trigger]
+     │  GPIO interrupt
      ▼
-[ESP32-S2 모션 노드]
+[ESP32-S2 motion node]
      │  ESP-NOW  MSG_MOTION_DETECTED
      ▼
-[ESP32-S2 메인 컨트롤러]
+[ESP32-S2 main controller]
      │  ESP-NOW  MSG_CAPTURE_REQUEST
      ▼
 [ESP32-CAM]
-     │  카메라 촬영 (JPEG)
+     │  Capture JPEG
      │  HTTP POST /upload
      ▼
-[ESP32-S2 메인 컨트롤러]
-     │  이미지 버퍼 저장
+[ESP32-S2 main controller]
+     │  Store image in buffer
      ▼
-[브라우저]  http://192.168.4.1/  (2초 자동 새로고침)
+[Browser]  http://192.168.4.1/  (auto-refresh every 2 s)
 ```
 
-- **제어 메시지** (모션 감지, 캡처 요청): ESP-NOW (저지연, 소량)
-- **이미지 전송**: WiFi HTTP POST (대용량 지원)
+- **Control messages** (motion detected, capture request): ESP-NOW — low latency, small payload
+- **Image transfer**: HTTP POST over WiFi — handles large payloads
 
 ---
 
-## 프로젝트 구조
+## Project Structure
 
 ```
 Motion_Security_Cam/
-├── esp32s2-apsta/          ← 메인 컨트롤러
+├── esp32s2-apsta/          ← Main controller
 │   └── main/
 │       ├── main.c
 │       ├── apsta.c/h       WiFi AP+STA
-│       ├── espnow.c/h      ESP-NOW 허브
-│       └── http_server.c/h 이미지 수신 & 서빙
+│       ├── espnow.c/h      ESP-NOW hub
+│       └── http_server.c/h Image receive & serving
 │
-├── esp32s2-motion/         ← 모션 센서 노드
+├── esp32s2-motion/         ← Motion sensor node
 │   └── main/
 │       ├── main.c
-│       ├── motion.c/h      PIR 인터럽트
-│       ├── wifi.c/h        ESP-NOW 전용 WiFi
-│       └── espnow.c/h      모션 이벤트 전송
+│       ├── motion.c/h      PIR interrupt
+│       ├── wifi.c/h        ESP-NOW-only WiFi
+│       └── espnow.c/h      Motion event sender
 │
-└── esp32cam/               ← 카메라 노드
+└── esp32cam/               ← Camera node
     └── main/
         ├── main.c
-        ├── camera.c/h      OV2640 캡처
+        ├── camera.c/h      OV2640 capture
         ├── wifi.c/h        WiFi STA
-        ├── espnow.c/h      캡처 트리거 수신
-        └── http_client.c/h 이미지 업로드
+        ├── espnow.c/h      Capture trigger receiver
+        └── http_client.c/h Image uploader
 ```
 
 ---
 
-## 환경 준비
+## Prerequisites
 
 - [ESP-IDF v5.x](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/get-started/)
-- esp32cam 노드는 `esp32-camera` 컴포넌트 필요:
+- The `esp32cam` node requires the `esp32-camera` component:
 
 ```bash
 cd esp32cam
@@ -96,22 +96,22 @@ idf.py add-dependency "espressif/esp32-camera"
 
 ---
 
-## 빌드 & 플래시
+## Build & Flash
 
-각 디렉토리에서 독립적으로 빌드한다.
+Each directory is an independent IDF project.
 
 ```bash
-# 메인 컨트롤러
+# Main controller
 cd esp32s2-apsta
 idf.py set-target esp32s2
 idf.py build flash monitor
 
-# 모션 센서 노드
+# Motion sensor node
 cd esp32s2-motion
 idf.py set-target esp32s2
 idf.py build flash monitor
 
-# 카메라 노드
+# Camera node
 cd esp32cam
 idf.py set-target esp32
 idf.py build flash monitor
@@ -119,82 +119,82 @@ idf.py build flash monitor
 
 ---
 
-## 처음 설정 (MAC 주소 등록)
+## First-Time Setup (MAC Address Registration)
 
-ESP-NOW 피어 인식을 위해 각 장치의 MAC 주소를 한 번 확인해야 한다.
+ESP-NOW peers must be identified by MAC address. Do this once after the first flash.
 
-**1단계 – 각 장치 플래시 후 MAC 확인**
+**Step 1 – Read MAC addresses from monitor output**
 
 ```
-idf.py monitor 실행 → 부팅 로그에서 확인:
-  W (xxx) wifi: AP MAC: AA:BB:CC:DD:EE:FF
+Run: idf.py monitor
+Look for lines like:
+  W (xxx) wifi: AP MAC:  AA:BB:CC:DD:EE:FF
   W (xxx) wifi: STA MAC: AA:BB:CC:DD:EE:FE
 ```
 
-**2단계 – config.h 에 MAC 입력**
+**Step 2 – Update config.h in each project**
 
-| 파일 | 수정할 항목 |
-|------|-------------|
+| File | Keys to update |
+|------|----------------|
 | `esp32s2-apsta/main/config.h` | `MOTION_SENSOR_MAC`, `CAM_NODE_MAC` |
 | `esp32s2-motion/main/config.h` | `MAIN_CTRL_MAC` |
 | `esp32cam/main/config.h` | `MAIN_CTRL_MAC` |
 
 ```c
-// 예시
 #define MAIN_CTRL_MAC  {0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF}
 ```
 
-**3단계 – 재빌드 & 재플래시**
+**Step 3 – Rebuild and reflash**
 
 ---
 
-## 웹 뷰어 접속
+## Web Viewer
 
-메인 컨트롤러 AP에 접속 후 브라우저에서 열기:
+Connect to the `SecurityCam_AP` network, then open a browser:
 
-| 주소 | 내용 |
-|------|------|
-| `http://192.168.4.1/` | 자동 새로고침 뷰어 (2초) |
-| `http://192.168.4.1/image` | 최신 JPEG 이미지 직접 |
-| `http://192.168.4.1/status` | 버퍼 상태 JSON |
+| URL | Content |
+|-----|---------|
+| `http://192.168.4.1/` | Auto-refresh viewer (every 2 s) |
+| `http://192.168.4.1/image` | Latest JPEG image |
+| `http://192.168.4.1/status` | JSON buffer status |
 
-AP SSID / 비밀번호는 `esp32s2-apsta/main/config.h` 의 `AP_SSID` / `AP_PASSWORD`.
+SSID and password are set in `esp32s2-apsta/main/config.h` (`AP_SSID` / `AP_PASSWORD`).
 
 ---
 
-## 주요 설정값
+## Configuration Reference
 
 ### esp32s2-apsta/main/config.h
 
-| 항목 | 기본값 | 설명 |
-|------|--------|------|
-| `AP_SSID` | `SecurityCam_AP` | 소프트 AP 이름 |
-| `AP_PASSWORD` | `securepass123` | AP 비밀번호 |
-| `AP_CHANNEL` | `6` | WiFi 채널 (세 장치 동일해야 함) |
-| `IMAGE_BUF_SIZE` | `300 * 1024` | 이미지 최대 버퍼 (bytes) |
-| `HTML_REFRESH_MS` | `2000` | 웹 뷰어 새로고침 간격 (ms) |
-| `STA_CONNECT` | `0` | `1`로 변경 시 외부 공유기 연결 |
+| Key | Default | Description |
+|-----|---------|-------------|
+| `AP_SSID` | `SecurityCam_AP` | Soft AP name |
+| `AP_PASSWORD` | `securepass123` | AP password |
+| `AP_CHANNEL` | `6` | WiFi channel (must match on all three nodes) |
+| `IMAGE_BUF_SIZE` | `300 * 1024` | Max image buffer size (bytes) |
+| `HTML_REFRESH_MS` | `2000` | Web viewer refresh interval (ms) |
+| `STA_CONNECT` | `0` | Set to `1` to also connect to an upstream router |
 
 ### esp32s2-motion/main/config.h
 
-| 항목 | 기본값 | 설명 |
-|------|--------|------|
-| `MOTION_GPIO` | `GPIO_NUM_4` | PIR 출력 핀 |
-| `MOTION_DEBOUNCE_MS` | `2000` | 연속 감지 무시 시간 |
-| `HEARTBEAT_INTERVAL_MS` | `10000` | 생존 신호 전송 간격 |
+| Key | Default | Description |
+|-----|---------|-------------|
+| `MOTION_GPIO` | `GPIO_NUM_4` | PIR output pin |
+| `MOTION_DEBOUNCE_MS` | `2000` | Ignore repeated triggers within this window |
+| `HEARTBEAT_INTERVAL_MS` | `10000` | Keep-alive send interval (ms) |
 
 ---
 
-## 문제 해결
+## Troubleshooting
 
-**ESP-NOW 전송 실패**
-- 세 장치의 `AP_CHANNEL` / `ESPNOW_CHANNEL` 이 동일한지 확인.
-- 피어 MAC이 올바르게 입력되었는지 확인.
+**ESP-NOW send fails**
+- Verify `AP_CHANNEL` / `ESPNOW_CHANNEL` is the same value across all three nodes.
+- Confirm peer MAC addresses are correctly set in each `config.h`.
 
-**이미지 업로드 실패**
-- ESP32-CAM이 `SecurityCam_AP` AP에 연결되었는지 `idf.py monitor` 로 확인.
-- `UPLOAD_TIMEOUT_MS` 를 늘려볼 것 (기본 5초).
+**Image upload fails**
+- Check that the ESP32-CAM has joined `SecurityCam_AP` (visible in `idf.py monitor`).
+- Increase `UPLOAD_TIMEOUT_MS` (default 5000 ms).
 
-**카메라 초기화 실패**
-- ESP32-CAM GPIO0 를 GND에 연결한 채 플래시 후, 플래시 완료 시 GND 제거.
-- `esp32-camera` 컴포넌트가 설치되었는지 확인 (`idf.py add-dependency`).
+**Camera init fails**
+- Hold GPIO0 to GND while flashing, then release after flash completes.
+- Ensure the `esp32-camera` component is installed (`idf.py add-dependency`).
