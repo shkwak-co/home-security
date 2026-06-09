@@ -1,0 +1,46 @@
+# ── ESP-IDF 빌드 결과물 ──────────────────────────────────
+build/
+sdkconfig
+sdkconfig.old
+sdkconfig.defaults.old
+dependencies.lock
+managed_components/
+
+# ── ESP-IDF 각 프로젝트 하위 (재귀) ─────────────────────
+**/build/
+**/sdkconfig
+**/sdkconfig.old
+**/managed_components/
+**/dependencies.lock
+
+# ── idf.py flash/monitor 임시 파일 ──────────────────────
+*.bin
+*.elf
+*.map
+
+# ── Python ───────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+# ── Claude Code ──────────────────────────────────────────
+.claude/
+
+# ── IDE ──────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ── OS ───────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── 로그/캡처 ────────────────────────────────────────────
+*.log
+*.jpeg
+*.jpg
+*.png
